@@ -8,6 +8,7 @@ Order of operations (no test label is used for any choice):
   2. low-risk threshold <- dev 'thresh' patients, clean, sensitivity 0.95
   3. OOD Gaussian       <- training-split embeddings (subset), clean
   4. error-referral head<- dev 'head_fit' patients, train-family degradations
+                          (wider severity range than classifier training)
   5. test: clean + every HELD-OUT degradation; metrics, referral at 80 % coverage,
      patient-level bootstrap CIs.
 """
@@ -24,7 +25,7 @@ import torch
 from .config import Paths, TrainConfig
 from .data.augment import center, clip_and_scale, resample
 from .data.dataset import CropDataset, make_loader
-from .data.degrade import HELD_OUT, random_train_degradation
+from .data.degrade import HEAD_NOISE_HU, HEAD_SIGMA_MM, HELD_OUT, random_train_degradation
 from .metrics import (basic_metrics, confidence_score, ece, fit_temperature, mahalanobis_fit,
                       mahalanobis_score, patient_bootstrap, referral_outcome, sigmoid,
                       threshold_for_sensitivity)
@@ -124,8 +125,8 @@ def run_eval(run_dir: Path, paths: Paths, split_csv: Path, tta: int = 4, n_boot:
     views = [infer(model, l_hf, cfg, device)]
     for v in range(head_views):
         views.append(infer(model, l_hf, cfg, device, seed=100 + v,
-                           transform=lambda x, g: random_train_degradation(x, g, sigma_mm=(0.3, 1.5),
-                                                                           noise_hu=(10, 70))))
+                           transform=lambda x, g: random_train_degradation(x, g, sigma_mm=HEAD_SIGMA_MM,
+                                                                           noise_hu=HEAD_NOISE_HU)))
     cat = {k: np.concatenate([d[k] for d in views]) for k in ("feat", "logit", "stats", "y")}
     head = fit_error_head(cat["feat"], cat["logit"], cat["stats"], cat["y"], t_logit, seed=cfg.seed)
 

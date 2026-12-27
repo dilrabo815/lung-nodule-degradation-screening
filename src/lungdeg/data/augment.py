@@ -7,7 +7,7 @@ Baseline behaviour reproduced:
   * HU clipped to [-1000, 400] and scaled to [0, 1].
 The input is the cached 72^3 crop (same voxel spacing), so a rotated 64^3 grid
 always has real image context; with zero rotation and translation the output is
-exactly the central 64^3 voxels (verified in tests/test_augment.py).
+exactly the central 64^3 voxels (verified in tests/test_torch_pipeline.py).
 """
 from __future__ import annotations
 

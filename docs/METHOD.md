@@ -56,10 +56,22 @@ degradations, `directional + error head` vs `aug + confidence`. Target: ≥ 20 %
 
 ## Degradations
 
-Train family (training + head fitting): Gaussian blur σ 0.3–0.9 mm, white noise 10–40 HU.
-Held-out family (test only): slice thickening ×3/×5, in-plane down-sampling ×2/×3, correlated noise
+Train family (Gaussian blur and/or white noise), with a wider severity range for the error head:
+
+| used for | blur σ | noise |
+|---|---|---|
+| classifier training | 0.3–0.9 mm | 10–40 HU |
+| error-referral head fitting | 0.3–1.5 mm | 10–70 HU |
+
+Held-out conditions (test only): slice thickening ×3/×5, in-plane down-sampling ×2/×3, correlated noise
 60/100 HU, soft in-plane kernel, thickening + noise. These act on reconstructed images; they are a
 proxy for acquisition changes, not a physics simulation.
+
+Limitation: the soft in-plane kernel (`smooth_kernel`: in-plane blur σ 1.4 mm + white noise 20 HU) is not
+a new operator type. It is an in-plane variant of the train family; its σ is above the classifier's
+training range but inside the head's. The other seven conditions use operators absent from the train
+family. In the seed-2025 run, the primary-outcome reduction is 12.9 % over all eight conditions and
+9.5 % without `smooth_kernel`.
 
 ## Changes since the proposal
 
