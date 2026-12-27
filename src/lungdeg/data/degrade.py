@@ -1,16 +1,21 @@
 """Image-degradation operators, applied in HU on the 64^3 / 0.78 mm crop.
 
-Two disjoint families keep the robustness test honest:
+Two families keep the robustness test honest:
 
-TRAIN family (used for training and for fitting the error-referral head)
-    blur  : isotropic Gaussian, sigma 0.3-0.9 mm  (detail loss)
-    noise : white Gaussian, 10-40 HU             (dose reduction, crude)
-HELD-OUT family (test time only - never seen in training, head fitting,
-calibration or threshold selection)
+TRAIN family (blur and/or noise; the ranges are the constants below)
+    blur  : isotropic Gaussian (detail loss)
+            classifier training 0.3-0.9 mm, error-referral head 0.3-1.5 mm
+    noise : white Gaussian (dose reduction, crude)
+            classifier training 10-40 HU, error-referral head 10-70 HU
+HELD-OUT conditions (applied at test time only - these exact settings are never
+used in training, head fitting, calibration or threshold selection)
     thick   : slice thickening - box average of k slices along z, re-sampled
     lowres  : in-plane resolution loss - k x k box down-sample, re-sampled
     lowdose : spatially correlated noise (low-dose CT texture)
-    smooth  : soft reconstruction kernel - in-plane blur + mild noise
+    smooth  : soft reconstruction kernel - in-plane blur + mild noise.
+              NOT a new operator type: like the train family it is Gaussian blur
+              + white noise, only in-plane; its 1.4 mm sigma is above the
+              classifier's training range but inside the head's range.
 
 These are simulations on reconstructed images, not physics-based CT
 re-simulation; that limitation is stated on the slides.
@@ -24,6 +29,11 @@ import torch
 import torch.nn.functional as F
 
 VOXEL_MM = 50 / 64
+
+# Train-family severity ranges. The error-referral head is fitted on a wider
+# range than the classifier.
+TRAIN_SIGMA_MM, TRAIN_NOISE_HU = (0.3, 0.9), (10.0, 40.0)
+HEAD_SIGMA_MM, HEAD_NOISE_HU = (0.3, 1.5), (10.0, 70.0)
 
 
 def _gauss1d(sigma_vox: float, device) -> torch.Tensor:
@@ -74,8 +84,8 @@ def lowres_inplane(x, k: int):
 
 # ---------------------------------------------------------------- train family
 def random_train_degradation(x: torch.Tensor, gen: torch.Generator | None = None,
-                             sigma_mm=(0.3, 0.9), noise_hu=(10.0, 40.0)) -> torch.Tensor:
-    """Per-sample random mild blur and/or noise (at least one of the two)."""
+                             sigma_mm=TRAIN_SIGMA_MM, noise_hu=TRAIN_NOISE_HU) -> torch.Tensor:
+    """Per-sample random blur and/or noise (at least one of the two)."""
     b = x.shape[0]
     u = torch.rand(b, 4, generator=gen)
     use_blur = u[:, 0] < 0.5

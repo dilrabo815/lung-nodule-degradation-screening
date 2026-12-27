@@ -16,7 +16,7 @@ diagnostic device and not a whole-scan detector.
 |---|---|
 | Data download, audit, patient-level split, crop cache | implemented, tested |
 | Official LUNA25 3D baseline (I3D, Kinetics init, baseline hyper-parameters) | implemented |
-| Degradation operators (train family vs held-out family) | implemented, tested |
+| Degradation operators (train family vs held-out conditions) | implemented, tested |
 | Training objectives: `baseline`, `aug`, `symmetric`, `directional` | implemented |
 | Post-hoc: temperature, threshold @ 95 % sensitivity, OOD control, error-referral head | implemented |
 | Evaluation: AUROC/AUPRC/sens/spec, patient bootstrap CIs, false-low-risk at 80 % coverage | implemented |
@@ -51,7 +51,7 @@ src/lungdeg/
   data/geometry.py     baseline patch-extraction code (vendored, Apache-2.0)
   data/cache.py        one-off 72^3 HU crop cache (memory-mapped float16)
   data/augment.py      baseline rotation/translation + HU window, on the GPU
-  data/degrade.py      train-family and held-out-family degradations
+  data/degrade.py      train-family and held-out degradations
   data/dataset.py      dataset + class-balanced x inverse-observation-frequency sampler
   data/synthetic.py    synthetic crops for smoke tests only
   models/i3d.py        official baseline I3D (vendored, + feature output)
