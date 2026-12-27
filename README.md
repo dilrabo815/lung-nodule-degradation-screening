@@ -41,6 +41,17 @@ python -m lungdeg.report       --root DATA
 python -m pytest -q                                   # torch tests skip automatically without torch
 ```
 
+## Demo viewer (synthetic scans)
+
+```bash
+python -m demo            # from the repository root, then open http://127.0.0.1:8765
+```
+
+Pick a case, lower the image quality and compare the score and decision (low risk / higher risk / ask a
+radiologist) with the clean scan. It uses the project's degradation operators, threshold rule and
+confidence referral score, but the shapes are synthetic and the scorer is a toy, not the trained I3D:
+it illustrates the idea and is not a result.
+
 ## Repository layout
 
 ```
@@ -58,6 +69,7 @@ src/lungdeg/
   models/net.py        malignancy network and error-referral head
   losses.py            BCE, symmetric consistency, directional loss
   train.py  evaluate.py  metrics.py  report.py  prepare.py
+demo/                  local demo viewer (synthetic scans, toy scorer)
 notebooks/progress_run_colab.ipynb
 tests/                 CPU tests (data, metrics) + torch tests (augment, losses, end-to-end)
 docs/                  method notes, progress slides
