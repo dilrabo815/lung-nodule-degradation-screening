@@ -27,12 +27,19 @@ canvas{display:block;width:100%;max-width:42vh;margin:0 auto;aspect-ratio:1;imag
 .bar{position:relative;height:10px;background:var(--line);border-radius:5px;margin:6px 0 12px}
 .fill{height:100%;border-radius:5px;background:var(--accent)}
 .tick{position:absolute;top:-4px;width:2px;height:18px;background:var(--ink)}
+.rule{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.rule h3{font-size:.9rem;font-weight:400;color:var(--mute);margin:0}
 .decision{font-weight:650;font-size:1.1rem}
 .low_risk{color:var(--low)}.high_risk{color:var(--high)}.refer{color:var(--refer)}
 .why{color:var(--mute);font-size:.9rem}
 .slice{margin:16px 0}
 #truth{border-top:1px solid var(--line);padding-top:16px;min-height:3.5em}
 #truth.missed{color:var(--bad);font-weight:600}
+table{border-collapse:collapse;margin-top:20px;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-weight:600;padding-bottom:4px}
+th,td{text-align:left;font-weight:400;padding:6px 24px 6px 0;border-top:1px solid var(--line)}
+thead th{color:var(--mute);font-size:.9rem;border-top:0}
+.foot{color:var(--mute);font-size:.9rem;max-width:75ch;margin-top:8px}
 #error{color:var(--bad)}
 @media (max-width:560px){.pair{gap:8px}.view{padding:8px}.decision{font-size:1rem}}
 </style>
@@ -52,6 +59,12 @@ canvas{display:block;width:100%;max-width:42vh;margin:0 auto;aspect-ratio:1;imag
 <div class="pair" id="pair"></div>
 <label class="slice">Slice <span id="sliceOut"></span> <input id="slice" type="range" min="0"></label>
 <p id="truth" aria-live="polite"></p>
+<table>
+  <caption>All demo cases at the selected quality</caption>
+  <thead><tr><th scope="col">Rule</th><th scope="col">Cancers missed</th><th scope="col">Benign cases sent to a radiologist</th></tr></thead>
+  <tbody id="tally"></tbody>
+</table>
+<p class="foot">Both rules refer about 20% of clean reference cases. On degraded scans the error-referral head can refer many more, so fewer misses also means more work for radiologists.</p>
 <p id="error" role="alert"></p>
 </main>
 
@@ -60,17 +73,21 @@ const $ = id => document.getElementById(id);
 const NAMES = {clean:"Clean", custom:"Custom blur and noise", thick_k3:"Thicker slices ×3", thick_k5:"Thicker slices ×5",
   lowres_k2:"Lower resolution ×2", lowres_k3:"Lower resolution ×3", lowdose_60:"Low-dose noise, 60 HU",
   lowdose_100:"Low-dose noise, 100 HU", smooth_kernel:"Smooth reconstruction", "thick_k3+lowdose_60":"Thicker slices ×3 + noise"};
-const DECISION = {
-  low_risk:["Low risk", "Score is clearly below the threshold."],
-  high_risk:["Higher risk", "Score is clearly above the threshold."],
-  refer:["Ask a radiologist", "Score is too close to the threshold to decide."]};
+const DECISION = {low_risk:"Low risk", high_risk:"Higher risk", refer:"Ask a radiologist"};
+const RULES = {
+  confidence:{name:"Confidence rule", low_risk:"Score is clearly below the threshold.",
+    high_risk:"Score is clearly above the threshold.", refer:"Score is too close to the threshold to decide."},
+  error_head:{name:"Error-referral head", low_risk:"Score is below the threshold and a missed cancer looks unlikely.",
+    high_risk:"Score is above the threshold.", refer:"This could be a cancer that was scored too low."}};
 let px = 64, volumes = [], request = 0, timer;
 
 $("pair").innerHTML = ["Clean scan", "Selected quality"].map(t => `<section class="view"><h2>${t}</h2>
   <canvas role="img" aria-label="${t}, one slice"></canvas>
   <div class="score"><span>Risk score</span><strong class="num"></strong></div>
   <div class="bar"><div class="fill"></div><div class="tick" title="Low-risk threshold"></div></div>
-  <p class="decision"></p><p class="why"></p></section>`).join("");
+  <p class="why cut"></p>
+  ${Object.entries(RULES).map(([k, r]) => `<div class="rule" data-rule="${k}"><h3>${r.name}</h3><p class="decision"></p><p class="why"></p></div>`).join("")}
+  </section>`).join("");
 const views = [...document.querySelectorAll(".view")];
 
 function draw() {
@@ -91,18 +108,34 @@ function draw() {
 function show(r) {
   volumes = r.volumes.map(s => Uint8Array.from(atob(s), c => c.charCodeAt(0)));
   [r.clean, r.shown].forEach((d, i) => {
-    const q = s => views[i].querySelector(s), [title, why] = DECISION[d.decision];
+    const q = s => views[i].querySelector(s);
     q(".num").textContent = `${(100 * d.score).toFixed(0)}%`;
     q(".fill").style.width = `${100 * d.score}%`;
     q(".tick").style.left = `${100 * r.threshold}%`;
-    q(".decision").textContent = title;
-    q(".decision").className = `decision ${d.decision}`;
-    q(".why").textContent = `${why} Threshold: ${(100 * r.threshold).toFixed(0)}%.`;
+    q(".cut").textContent = `Low-risk threshold: ${(100 * r.threshold).toFixed(0)}%`;
+    for (const [k, {decision}] of Object.entries(d.rules)) {
+      const box = `[data-rule="${k}"] `;
+      q(box + ".decision").textContent = DECISION[decision];
+      q(box + ".decision").className = `decision ${decision}`;
+      q(box + ".why").textContent = RULES[k][decision];
+    }
   });
-  $("truth").className = r.shown.missed ? "missed" : "";
+  const missed = Object.keys(RULES).filter(k => r.shown.rules[k].missed).map(k => RULES[k].name.toLowerCase());
+  $("truth").className = missed.length ? "missed" : "";
   $("truth").textContent = `True answer: this shape was made ${r.malignant ? "malignant" : "benign"}. ` +
-    (r.shown.missed ? "At the selected quality it is a missed cancer: called low risk without a radiologist seeing it." : "");
+    (missed.length ? `Missed at the selected quality by the ${missed.join(" and the ")}: called low risk without a radiologist seeing it.` : "");
   draw();
+}
+
+function showTally(t) {
+  $("tally").innerHTML = Object.entries(RULES).map(([k, r]) => `<tr><th scope="row">${r.name}</th>
+    <td>${t.rules[k].missed} of ${t.malignant}</td><td>${t.rules[k].benign_referred} of ${t.benign}</td></tr>`).join("");
+}
+
+async function get(path, q) {
+  const res = await fetch(path + q), r = await res.json();
+  if (!res.ok) throw new Error(r.error);
+  return r;
 }
 
 async function load() {
@@ -113,11 +146,12 @@ async function load() {
   const q = new URLSearchParams({case: $("case").value, condition: $("condition").value,
     blur_mm: $("blur").value, noise_hu: $("noise").value});
   try {
-    const res = await fetch("/api/analyze?" + q), r = await res.json();
+    const r = await get("/api/analyze?", q);
     if (mine !== request) return;              // a newer choice is already loading
-    if (!res.ok) throw new Error(r.error);
     $("error").textContent = "";
     show(r);
+    const t = await get("/api/tally?", q);
+    if (mine === request) showTally(t);
   } catch (e) {
     if (mine === request) $("error").textContent = `Could not update the scan: ${e.message}. Check that the demo server is still running.`;
   }

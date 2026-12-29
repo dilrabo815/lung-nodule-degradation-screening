@@ -34,11 +34,14 @@ def make_server(demo: Demo, port: int = 8765) -> ThreadingHTTPServer:
                 self._json({"cases": len(demo.y), "conditions": CONDITIONS, "px": PX,
                             "scorer": demo.scorer.name, "max_blur_mm": MAX_BLUR_MM,
                             "max_noise_hu": MAX_NOISE_HU})
-            elif url.path == "/api/analyze":
+            elif url.path in ("/api/analyze", "/api/tally"):
                 q = {k: v[0] for k, v in parse_qs(url.query).items()}
                 try:
-                    r = demo.analyze(int(q.get("case", 0)), q.get("condition", "clean"),
-                                     float(q.get("blur_mm", 0)), float(q.get("noise_hu", 0)))
+                    quality = (q.get("condition", "clean"), float(q.get("blur_mm", 0)),
+                               float(q.get("noise_hu", 0)))
+                    if url.path == "/api/tally":
+                        return self._json(demo.tally(*quality))
+                    r = demo.analyze(int(q.get("case", 0)), *quality)
                 except ValueError as e:
                     return self._json({"error": str(e)}, 400)
                 r["volumes"] = [base64.b64encode(to_uint8(v)).decode() for v in r["volumes"]]

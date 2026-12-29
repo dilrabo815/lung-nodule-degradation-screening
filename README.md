@@ -48,9 +48,14 @@ python -m demo            # from the repository root, then open http://127.0.0.1
 ```
 
 Pick a case, lower the image quality and compare the score and decision (low risk / higher risk / ask a
-radiologist) with the clean scan. It uses the project's degradation operators, threshold rule and
-confidence referral score, but the shapes are synthetic and the scorer is a toy, not the trained I3D:
-it illustrates the idea and is not a result.
+radiologist) with the clean scan. Two referral rules are shown side by side: the confidence rule and the
+error-referral head. A table counts missed cancers and benign referrals for each rule over all demo cases.
+
+It uses the project's degradation operators, threshold rule, confidence score and error-referral head
+(refitted at start-up on toy shape features), but the shapes are synthetic and the scorer is a toy, not the
+trained I3D: it illustrates the idea and is not a result. The two rules are matched on clean scans only; on
+degraded scans the head refers many more cases, so this is not the matched 80 % coverage comparison
+in `docs/METHOD.md`.
 
 ## Repository layout
 
